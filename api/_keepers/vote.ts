@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import algosdk from "algosdk";
 import { keepAll, keepVote, type KeeperSigner } from "../../src/utils/voteKeeper.js";
@@ -31,6 +32,13 @@ const FACTORY_IDS: Record<VoteNetwork, number> = {
 const THROTTLE_MS = 15_000;
 const lastRun = new Map<string, number>();
 
+function isCronAuthorized(header: string | undefined): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(header ?? ""), digest(`Bearer ${secret}`));
+}
+
 function keeperSigner(): KeeperSigner | null {
   const mnemonic = process.env.KEEPER_MNEMONIC;
   if (!mnemonic) return null;
@@ -43,7 +51,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!keeper) return res.status(503).json({ error: "Keeper not configured" });
 
   if (req.method === "GET") {
-    if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (!isCronAuthorized(req.headers.authorization)) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const out: Record<string, unknown> = {};
