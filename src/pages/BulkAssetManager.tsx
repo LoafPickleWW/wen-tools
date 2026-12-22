@@ -50,10 +50,14 @@ import {
 } from "react-icons/io5";
 import { GiClaws, GiBroom } from "react-icons/gi";
 
+// Serves the same /assets/price route and JSON as Vestige's API, which closes on 31 December 2026.
+// What differs: https://qwoop.fun/docs/vestige
+const PRICE_API = "https://vestige.api.qwoop.fun";
+
 // Helper to fetch ALGO USD price
 async function getAlgoUsdPrice(): Promise<number> {
   try {
-    const res = await fetch("https://api.vestigelabs.org/assets/price?asset_ids=0&denominating_asset_id=31566704");
+    const res = await fetch(`${PRICE_API}/assets/price?asset_ids=0&denominating_asset_id=31566704`);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data[0]) {
@@ -61,18 +65,7 @@ async function getAlgoUsdPrice(): Promise<number> {
       }
     }
   } catch (err) {
-    console.error("Failed to fetch ALGO price from vestigelabs:", err);
-  }
-
-  // Fallback to legacy Vestige API
-  try {
-    const res = await fetch("https://free-api.vestige.fi/asset/0/price");
-    if (res.ok) {
-      const data = await res.json();
-      return data.price || 0.12;
-    }
-  } catch {
-    // Ignore
+    console.error("Failed to fetch ALGO price:", err);
   }
 
   return 0.12;
@@ -80,7 +73,7 @@ async function getAlgoUsdPrice(): Promise<number> {
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-// Helper to fetch multiple Vestige prices in a single bulk request (denominated in ALGO)
+// Helper to fetch multiple asset prices in a single bulk request (denominated in ALGO)
 async function fetchVestigePricesBulk(assetIds: number[]): Promise<Record<number, number>> {
   if (assetIds.length === 0) return {};
   const priceMap: Record<number, number> = {};
@@ -94,7 +87,7 @@ async function fetchVestigePricesBulk(assetIds: number[]): Promise<Record<number
 
   try {
     await Promise.all(batches.map(async (batch) => {
-      const res = await fetch(`https://api.vestigelabs.org/assets/price?asset_ids=${batch.join(",")}`);
+      const res = await fetch(`${PRICE_API}/assets/price?asset_ids=${batch.join(",")}`);
       if (!res.ok) {
         console.warn(`Failed to fetch price batch: ${res.status} ${res.statusText}`);
         return;
@@ -108,7 +101,7 @@ async function fetchVestigePricesBulk(assetIds: number[]): Promise<Record<number
     }));
     return priceMap;
   } catch (err) {
-    console.error("Failed to fetch bulk prices from VestigeLabs:", err);
+    console.error("Failed to fetch bulk prices:", err);
     return {};
   }
 }
